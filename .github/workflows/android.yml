@@ -1,0 +1,41 @@
+name: Android app
+on:
+  push:
+    branches: [main]
+    paths: [lib/**, android/**, test/**, pubspec.*, .github/workflows/android.yml]
+  pull_request:
+    paths: [lib/**, android/**, test/**, pubspec.*, .github/workflows/android.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Cache Flutter SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-3.50.3-linux
+      - name: Flutter SDK
+        run: |
+          if [ ! -x ~/flutter/bin/flutter ]; then
+            git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git ~/flutter
+          fi
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - name: Flutter tests
+        run: |
+          flutter config --no-analytics
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Build APK
+        run: flutter build apk --debug

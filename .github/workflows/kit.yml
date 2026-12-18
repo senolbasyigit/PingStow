@@ -1,0 +1,43 @@
+name: PingStowKit
+on:
+  push:
+    branches: [main]
+    paths: [apple/**, .github/workflows/kit.yml]
+  pull_request:
+    paths: [apple/**, .github/workflows/kit.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: macOS tests
+        working-directory: apple/PingStowKit
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee $GITHUB_WORKSPACE/kit-macos.log
+      - name: iOS simulator tests
+        working-directory: apple/PingStowKit
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+        run: |
+          set -o pipefail
+          xcodebuild test -scheme PingStowKit -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -parallel-testing-enabled NO 2>&1 | grep -E 'error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)' | tee $GITHUB_WORKSPACE/kit-ios.log
+      - name: Test summary
+        if: always()
+        run: |
+          {
+            echo '### macOS'
+            grep -E "Executed|error:" kit-macos.log | tail -3 || true
+            echo '### iOS simulator'
+            grep -E "Executed|error:|TEST (SUCCEEDED|FAILED)" kit-ios.log | tail -4 || true
+            echo '### Test cases'
+            grep -E "Test Case .*(passed|failed)" kit-ios.log | sed -E "s/.*ArchiveTests //" || true
+          } >> "$GITHUB_STEP_SUMMARY"

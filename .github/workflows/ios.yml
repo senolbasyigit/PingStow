@@ -1,0 +1,76 @@
+name: iOS app
+on:
+  push:
+    branches: [main]
+    paths: [lib/**, ios/**, apple/**, test/**, pubspec.*, .github/workflows/ios.yml]
+  pull_request:
+    paths: [lib/**, ios/**, apple/**, test/**, pubspec.*, .github/workflows/ios.yml]
+  workflow_dispatch:
+    inputs:
+      ipa:
+        description: Also build an unsigned device IPA for sideloading
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Cache Flutter SDK
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-3.50.3-macos
+      - name: Flutter SDK
+        run: |
+          if [ ! -x ~/flutter/bin/flutter ]; then
+            git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git ~/flutter
+          fi
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+      - name: Flutter tests
+        run: |
+          flutter config --no-analytics --enable-swift-package-manager
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Build for the iOS simulator
+        run: flutter build ios --simulator --debug 2>&1 | tail -40
+      - name: App Intents metadata
+        run: |
+          set -o pipefail
+          app=build/ios/iphonesimulator/Runner.app
+          ls "$app/Metadata.appintents"
+          grep -rl "SaveNotificationIntent" "$app/Metadata.appintents"
+          grep -rao "Bildirimi Kaydet" "$app/Metadata.appintents" | head -3
+      - name: Launch on the iOS 27.2 simulator
+        run: |
+          set -o pipefail
+          mkdir -p evidence
+          device=$(xcrun simctl create AppCheck com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+          xcrun simctl bootstatus "$device" -b > /dev/null
+          xcrun simctl install "$device" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$device" com.persistsoft.pingstow
+          sleep 25
+          xcrun simctl io "$device" screenshot evidence/launch.png
+          xcrun simctl spawn "$device" launchctl list | grep -i pingstow
+          xcrun simctl spawn "$device" log show --last 2m --predicate 'process == "Runner"' --style compact | grep -iE "error|fault|crash" | head -20 || true
+      - name: Unsigned device IPA
+        if: inputs.ipa
+        run: |
+          flutter build ios --release --no-codesign 2>&1 | tail -20
+          mkdir -p Payload evidence
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr evidence/PingStow-ios-unsigned.ipa Payload
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-evidence
+          path: evidence/
+          retention-days: 7
