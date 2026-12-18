@@ -12,7 +12,25 @@ A local notification archive for Android and iOS. Notifications are stored encry
 Get the files from the [latest release](../../releases/latest).
 
 - **Android:** install `PingStow-<version>-android.apk`. Allow installs from your browser or file manager when Android asks. Compare the file with `SHA256SUMS.txt` if you want to verify it.
-- **iOS:** there is no App Store build. `PingStow-<version>-ios-unsigned.ipa` must be signed before it can be installed, for example with Sideloadly and a free Apple ID on Windows or macOS. Apps signed with a free Apple ID stop opening after 7 days and need to be signed again. You can also build from source with Xcode.
+- **iOS:** there is no App Store build. `PingStow-<version>-ios-unsigned.ipa` must be signed before it can be installed. See [Installing on iPhone with Sideloadly](#installing-on-iphone-with-sideloadly). You can also build from source with Xcode.
+
+## Installing on iPhone with Sideloadly
+
+The iOS build has not been tested on a physical iPhone yet. You need:
+
+- an iPhone with iOS 27 or later and a USB cable
+- a Windows PC or a Mac
+- an Apple ID (a free one works)
+
+1. **Windows only:** install iTunes and iCloud from apple.com, not from the Microsoft Store. Sideloadly needs their device drivers.
+2. Install [Sideloadly](https://sideloadly.io) and download `PingStow-<version>-ios-unsigned.ipa` from the [latest release](../../releases/latest).
+3. Connect the iPhone with the cable, unlock it and tap **Trust** when it asks about the computer.
+4. Open Sideloadly. Select the iPhone, enter your Apple ID and drag the IPA onto the window, then select **Start**. Sideloadly asks for your Apple ID password and, if enabled, a two-factor code. They are sent to Apple to create a signing certificate.
+5. On the iPhone, open **Settings → Privacy & Security → Developer Mode**, turn it on and restart when asked. After the restart, confirm **Turn On**.
+6. Open **Settings → General → VPN & Device Management**, select your Apple ID under Developer App and tap **Trust**.
+7. Open PingStow and follow [Start here (iOS)](#start-here-ios) to set up the Shortcuts automation.
+
+With a free Apple ID the app stops opening after 7 days. Connect the iPhone and repeat step 4 before then. Signing again keeps the archive, because the app is updated in place. Deleting the app deletes the archive and its key. A free Apple ID can have at most 3 sideloaded apps installed at a time.
 
 ## Start here (Android)
 
